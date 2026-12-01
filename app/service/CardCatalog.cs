@@ -144,6 +144,14 @@ public static class CardCatalog
         new AdapterProfile("10EC", "C852", "Realtek", "RTL8852CE", RadioBackendKind.Devourer,
             new AdapterCapabilities(false, false, false, false, 0x10000),
             ProxyInf, ProxyService, ProxyProvider, ["Realtek"], Active: true),
+        // Realtek RTL8922AE (BE generation, Wi-Fi 7). Same contract as the 8852CE:
+        // monitor and inject only, 1 MiB BAR, its own register-proxy device ID.
+        // The BE backend covers firmware download, BBMCU0, MAC init, RF/BB channel,
+        // the ADHOC vif and the HAXI TX/RX rings; wide (80 MHz) channels are not
+        // brought up yet, so the radio stays at 20 MHz (see RadioBackends).
+        new AdapterProfile("10EC", "8922", "Realtek", "RTL8922AE", RadioBackendKind.Devourer,
+            new AdapterCapabilities(false, false, false, false, 0x10000),
+            ProxyInf, ProxyService, ProxyProvider, ["Realtek"], Active: true),
         // MediaTek MT7902 (nekodrop-radio-mt.exe, ported from Linux mt76/mt7921):
         // Concurrent with a 5 GHz network (the radio's host-side station shares the
         // card's one channel with AWDL); 1 MiB BAR0.

@@ -1,8 +1,11 @@
-# Builds the Realtek RTL8852CE user-mode radio daemon (winawdl_radio.exe,
-# backed by raph559/devourer) into build\rtlradio and runs its offline unit
-# tests. Links statically against MSVC runtime (/MT) and vcpkg x64-windows-static
+# Builds the Realtek user-mode radio daemon (winawdl_radio.exe, backed by
+# raph559/devourer) into build\rtlradio and runs its offline unit tests.
+# Links statically against MSVC runtime (/MT) and vcpkg x64-windows-static
 # so the target PC needs neither vcruntime140.dll nor libusb-1.0.dll.
-$ErrorActionPreference = 'Stop'
+# 'Stop' would make any native stderr (e.g. cmake warnings) end the script on
+# Windows PowerShell 5.1; every failure path below is checked explicitly through
+# $LASTEXITCODE / throw instead.
+$ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\toolchain.ps1"
 
 $repo = Split-Path $PSScriptRoot -Parent
@@ -49,6 +52,9 @@ if (-not $vcpkgRoot) {
 $env:VCPKG_ROOT = $vcpkgRoot
 
 $build = Join-Path $repo 'build\rtlradio'
+# /utf-8 keeps source files that hold non-ASCII comments from tripping C4819
+# (raised to an error by /WX) on non-UTF-8 system code pages; /EHsc fixes the
+# C4530 that newer STL headers raise under /WX. Neither changes code generation.
 & $tools.CMake -S $radioSrc -B $build -G Ninja `
   "-DCMAKE_MAKE_PROGRAM=$($tools.Ninja)" `
   "-DCMAKE_C_COMPILER=$($tools.Cl)" `
@@ -57,10 +63,12 @@ $build = Join-Path $repo 'build\rtlradio'
   "-DCMAKE_TOOLCHAIN_FILE=$vcpkgRoot\scripts\buildsystems\vcpkg.cmake" `
   "-DVCPKG_MANIFEST_DIR=$winawdl\deps" `
   -DVCPKG_TARGET_TRIPLET=x64-windows-static `
-  -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+  -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+  "-DCMAKE_C_FLAGS=/utf-8" `
+  "-DCMAKE_CXX_FLAGS=/utf-8 /EHsc" 2>&1
 if ($LASTEXITCODE -ne 0) { throw "cmake configure failed ($LASTEXITCODE)" }
 
-& $tools.CMake --build $build --target winawdl_radio block_ack_test reorder_buffer_test outgoing_session_test dma_address_test
+& $tools.CMake --build $build --target winawdl_radio block_ack_test reorder_buffer_test outgoing_session_test dma_address_test 2>&1
 if ($LASTEXITCODE -ne 0) { throw "build failed ($LASTEXITCODE)" }
 
 foreach ($test in 'block_ack_test.exe', 'reorder_buffer_test.exe', 'outgoing_session_test.exe', 'dma_address_test.exe') {

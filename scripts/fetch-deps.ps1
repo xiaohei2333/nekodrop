@@ -86,6 +86,24 @@ foreach ($f in @(@('WIFI_RAM_CODE_MT7925_1_1.bin', '329C0E27F780550789E4EBA47452
 }
 "linux-firmware (MT7925) @ $($lfw.Substring(0, 7))"
 
+# RTL8922AE (Wi-Fi 7) firmware from the same pinned linux-firmware commit.
+# The flat image plus the -1..-4 variants: rtw89 picks one by the die's efuse
+# ECV, which is only known once the card answers, so all five are fetched.
+# GitLab's /-/raw/ path answers 403 for these blobs, so cgit's "plain" is used
+# (it serves the blob at the pinned commit and the SHA-256 below checks it).
+$rtl8922Fw = Join-Path $tp 'linux-firmware-rtl8922a'
+New-Item -ItemType Directory -Force $rtl8922Fw | Out-Null
+foreach ($f in @(@('rtw89/rtw8922a_fw.bin', '84458F2FA7C9A730FAE242D858A82814141421D66A1F672A10121982513DAF6D'),
+                 @('rtw89/rtw8922a_fw-1.bin', '4340BC322912F30F1793BB57A1747C23B15E40DB2DF628D6687D1DDF722F2828'),
+                 @('rtw89/rtw8922a_fw-2.bin', '9CA08CD3098B954CC0D44EDD5C0B079877E5DD9B98D55CFEC1C302B41475D88C'),
+                 @('rtw89/rtw8922a_fw-3.bin', '484F496BC149706B92C7352925FEF4155FECB60BC61EC0F5C55A3B651ED915F4'),
+                 @('rtw89/rtw8922a_fw-4.bin', 'D11927F593C82879BD0437435475D7915A60932374747984B3DC906A23009DEA'),
+                 @('LICENSES/LICENCE.rtlwifi_firmware.txt', 'A61351665B4F264F6C631364F85B907D8F8F41F8B369533EF4021765F9F3B62E'))) {
+  Get-File "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/$($f[0])?h=$lfw" `
+           (Join-Path $rtl8922Fw (Split-Path $f[0] -Leaf)) $f[1]
+}
+"linux-firmware (RTL8922AE) @ $($lfw.Substring(0, 7))"
+
 # Intel BE200 (GL/FM) and BE201 (Bz/FM) API 100 firmware (embeds PNVM in TLV 74).
 $be200Fw = Join-Path $tp 'linux-firmware-iwlwifi-be200'
 New-Item -ItemType Directory -Force $be200Fw | Out-Null

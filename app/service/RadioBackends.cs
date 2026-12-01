@@ -97,7 +97,12 @@ public sealed class DevourerRadioBackend : IRadioBackend
     public RadioBackendKind Kind => RadioBackendKind.Devourer;
     public string ExeName => "nekodrop-radio-rtl.exe";
 
-    public IReadOnlyList<string> BuildArgs(RadioStart s) => [s.Channel.ToString(), "--width", s.Width.ToString()];
+    /// <summary>The BE-generation part (RTL8922AE) sets its RF/BB for a 20 MHz
+    /// channel only; asking for a wider one leaves RX dead after the first channel
+    /// move, so its width is pinned here until the wide-channel work lands.</summary>
+    public IReadOnlyList<string> BuildArgs(RadioStart s) =>
+        [s.Channel.ToString(), "--width",
+         string.Equals(s.Profile.DeviceId, "8922", StringComparison.OrdinalIgnoreCase) ? "20" : s.Width.ToString()];
 }
 
 /// <summary>

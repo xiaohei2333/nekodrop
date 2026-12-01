@@ -23,6 +23,11 @@ public sealed class Supervisor : IDisposable
     /// <summary>The card being driven, for the settings ("Intel AX200"), "" when none was found.</summary>
     string _cardLabel = "";
     Process? _radio, _awdld;
+    /// <summary>The daemon last started, so a watchdog that finds it gone can restart
+    /// it alone without going through the radio (see the BE-generation note below).</summary>
+    string _awdldExe = "";
+    string[] _awdldArgs = [];
+    int _awdldRetries;
     int _channel;
     /// <summary>The network last read from Windows; once the card is ours the WLAN service sees nothing.</summary>
     Wlan.Network? _net;
@@ -1144,6 +1149,9 @@ public sealed class Supervisor : IDisposable
             if (AwdldTakesFixedAddress(exe)) args = [.. args, "-a", StableAwdlMac()];
             else Say("awdld does not take -a (built from source?): the AWDL address changes every run");
         }
+        _awdldExe = exe;
+        _awdldArgs = args;
+        _awdldRetries = 0;
         _awdld = Spawn(exe, args, OnAwdldLine);
     }
 
@@ -1754,6 +1762,19 @@ public sealed class Supervisor : IDisposable
                     Publish();
                     continue;
                 }
+                // The BE generation can lose the daemon just as the first successful
+                // bring-up starts delivering RX frames. Relaunching the radio there
+                // throws away a working WLAN/BBMCU session and the second firmware
+                // download does not take. Retry the daemon alone first; only a radio
+                // that is also down falls through to the restart below.
+                if (awdldDown && !radioDown && !startStuck && State != RadioState.Starting &&
+                    _awdldExe.Length > 0 && _awdldRetries < 3)
+                {
+                    _awdldRetries++;
+                    Say($"awdld stopped; starting it again ({_awdldRetries}/3) without touching the radio");
+                    _awdld = Spawn(_awdldExe, _awdldArgs, OnAwdldLine);
+                    continue;
+                }
                 // Out of contiguous DMA memory (#30): six restarts 2.7 s apart all failed
                 // the same way, while a start 16 s or 90 s later worked. Back off 5, 10, 20,
                 // 30, 30 s before each restart, so Windows has time to free memory; every
@@ -1789,6 +1810,7 @@ public sealed class Supervisor : IDisposable
             else if (State == RadioState.On && DateTime.UtcNow - _startedAt > TimeSpan.FromMinutes(2))
             {
                 _restarts = 0;
+                _awdldRetries = 0;
             }
             // Wi-Fi down for a while: look for a known network to join.
             var now = DateTime.UtcNow;
